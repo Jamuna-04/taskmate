@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TaskMate – To-do list app</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 2rem 1rem;
+      color: #1f2937;
+    }
+
+    .app {
+      background: #fff;
+      width: 100%;
+      max-width: 480px;
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+    .sub { color: #6b7280; margin-bottom: 1.25rem; font-size: 0.95rem; }
+
+    form { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 0.7rem 0.9rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    input[type="text"]:focus { outline: 2px solid #4f46e5; border-color: transparent; }
+
+    button {
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.7rem 1.1rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #4338ca; }
+
+    .filters { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .filters button {
+      background: #f3f4f6;
+      color: #374151;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.9rem;
+    }
+    .filters button.active { background: #4f46e5; color: #fff; }
+
+    ul { list-style: none; }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 0.5rem;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    li input[type="checkbox"] { width: 1.15rem; height: 1.15rem; cursor: pointer; }
+
+    li span { flex: 1; word-break: break-word; cursor: pointer; }
+    li.done span { text-decoration: line-through; color: #9ca3af; }
+
+    li .delete {
+      background: transparent;
+      color: #dc2626;
+      padding: 0.2rem 0.5rem;
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+    li .delete:hover { background: #fee2e2; }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 1rem;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+    .footer button {
+      background: transparent;
+      color: #4f46e5;
+      padding: 0.2rem 0.4rem;
+      font-size: 0.9rem;
+    }
+    .footer button:hover { text-decoration: underline; background: transparent; }
+
+    .empty { text-align: center; color: #9ca3af; padding: 1.5rem 0; }
+
+    .back { display: block; text-align: center; margin-top: 1rem; font-size: 0.9rem; }
+    .back a { color: #4f46e5; }
+  </style>
+</head>
+<body>
+
+  <div class="app">
+    <h1>TaskMate</h1>
+    <p class="sub">Plan your day and finish your tasks.</p>
+
+    <form id="task-form">
+      <input type="text" id="task-input" placeholder="Add a new task..." autocomplete="off" maxlength="120">
+      <button type="submit">Add</button>
+    </form>
+
+    <div class="filters">
+      <button type="button" class="active" data-filter="all">All</button>
+      <button type="button" data-filter="active">Active</button>
+      <button type="button" data-filter="done">Done</button>
+    </div>
+
+    <ul id="task-list"></ul>
+
+    <div class="footer">
+      <span id="count">0 tasks left</span>
+      <button type="button" id="clear-done">Clear completed</button>
+    </div>
+
+    <p class="back"><a href="index.html">&larr; Back to project page</a></p>
+  </div>
+
+  <script>
+    var STORAGE_KEY = "taskmate-tasks";
+    var tasks = [];
+    var filter = "all";
+
+    var form = document.getElementById("task-form");
+    var input = document.getElementById("task-input");
+    var list = document.getElementById("task-list");
+    var count = document.getElementById("count");
+    var clearBtn = document.getElementById("clear-done");
+    var filterButtons = document.querySelectorAll(".filters button");
+
+    // Load saved tasks from the browser
+    function load() {
+      try {
+        var saved = localStorage.getItem(STORAGE_KEY);
+        tasks = saved ? JSON.parse(saved) : [];
+      } catch (e) {
+        tasks = [];
+      }
+    }
+
+    // Save tasks to the browser
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch (e) {
+        // Saving is not available; the app still works for this visit
+      }
+    }
+
+    function render() {
+      list.innerHTML = "";
+
+      var visible = tasks.filter(function (t) {
+        if (filter === "active") return !t.done;
+        if (filter === "done") return t.done;
+        return true;
+      });
+
+      if (visible.length === 0) {
+        var empty = document.createElement("li");
+        empty.className = "empty";
+        empty.textContent = tasks.length === 0 ? "No tasks yet. Add your first one!" : "Nothing here.";
+        list.appendChild(empty);
+      }
+
+      visible.forEach(function (task) {
+        var li = document.createElement("li");
+        if (task.done) li.className = "done";
+
+        var check = document.createElement("input");
+        check.type = "checkbox";
+        check.checked = task.done;
+        check.addEventListener("change", function () { toggle(task.id); });
+
+        var text = document.createElement("span");
+        text.textContent = task.text;
+        text.addEventListener("click", function () { toggle(task.id); });
+
+        var del = document.createElement("button");
+        del.className = "delete";
+        del.textContent = "\u00d7";
+        del.title = "Delete task";
+        del.addEventListener("click", function () { remove(task.id); });
+
+        li.appendChild(check);
+        li.appendChild(text);
+        li.appendChild(del);
+        list.appendChild(li);
+      });
+
+      var left = tasks.filter(function (t) { return !t.done; }).length;
+      count.textContent = left + (left === 1 ? " task left" : " tasks left");
+    }
+
+    function addTask(text) {
+      tasks.push({ id: Date.now(), text: text, done: false });
+      save();
+      render();
+    }
+
+    function toggle(id) {
+      tasks.forEach(function (t) { if (t.id === id) t.done = !t.done; });
+      save();
+      render();
+    }
+
+    function remove(id) {
+      tasks = tasks.filter(function (t) { return t.id !== id; });
+      save();
+      render();
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var value = input.value.trim();
+      if (value === "") return;
+      addTask(value);
+      input.value = "";
+      input.focus();
+    });
+
+    clearBtn.addEventListener("click", function () {
+      tasks = tasks.filter(function (t) { return !t.done; });
+      save();
+      render();
+    });
+
+    filterButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        filter = btn.getAttribute("data-filter");
+        filterButtons.forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        render();
+      });
+    });
+
+    load();
+    render();
+  </script>
+
+</body>
+</html>
